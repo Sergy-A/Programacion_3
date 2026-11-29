@@ -1,29 +1,67 @@
-
+import Proyecto_UNIAJC.Excepciones.PilaDeshacerVaciaException;
 import java.util.Stack;
 
 public class HistorialAcciones {
-private Stack<String> pilaDeshacer = new Stack<>();
-private Stack<String> pilaRehacer = new Stack<>();
 
-public void registrarAccion(String descripcionAccion){
-pilaDeshacer.push(descripcionAccion);
-pilaRehacer.clear();
-}
+    public static class Operacion {
+        private final String tipo;
+        private final String descripcion;
+        private final Runnable revertir;
+        private final Runnable reaplicar;
 
-public String deshacer() throws IllegalStateException{
-if (pilaDeshacer.isEmpty()){
-throw new IllegalStateException("No hay operaciones para Deshacer");
-}
-String accion = pilaDeshacer.pop();
-pilaRehacer.push(accion);
-return accion;
-}
-public String rehacer()throws IllegalStateException{
-if(pilaRehacer.isEmpty()){
-throw new IllegalStateException("No hay operacion para rehacer");
-}
-String accion = pilaRehacer.pop();
-pilaDeshacer.push(accion);
-return accion;
+        public Operacion(String tipo, String descripcion, Runnable revertir, Runnable reaplicar) {
+            this.tipo = tipo;
+            this.descripcion = descripcion;
+            this.revertir = revertir;
+            this.reaplicar = reaplicar;
         }
+
+        public String getTipo() {
+            return tipo;
+        }
+
+        public String getDescripcion() {
+            return descripcion;
+        }
+
+        public void deshacerEstado() {
+            if (revertir != null) {
+                revertir.run();
+            }
+        }
+
+        public void rehacerEstado() {
+            if (reaplicar != null) {
+                reaplicar.run();
+            }
+        }
+    }
+
+    private Stack<Operacion> pilaDeshacer = new Stack<>();
+    private Stack<Operacion> pilaRehacer = new Stack<>();
+
+    public void registrarOperacion(Operacion operacion) {
+        pilaDeshacer.push(operacion);
+        pilaRehacer.clear();
+    }
+
+    public Operacion deshacer() throws PilaDeshacerVaciaException {
+        if (pilaDeshacer.isEmpty()) {
+            throw new PilaDeshacerVaciaException("No hay operaciones para deshacer.");
+        }
+        Operacion op = pilaDeshacer.pop();
+        op.deshacerEstado();
+        pilaRehacer.push(op);
+        return op;
+    }
+
+    public Operacion rehacer() throws PilaDeshacerVaciaException {
+        if (pilaRehacer.isEmpty()) {
+            throw new PilaDeshacerVaciaException("No hay operaciones para rehacer.");
+        }
+        Operacion op = pilaRehacer.pop();
+        op.rehacerEstado();
+        pilaDeshacer.push(op);
+        return op;
+    }
 }
