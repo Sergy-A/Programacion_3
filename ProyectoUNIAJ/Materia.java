@@ -1,68 +1,111 @@
-
-    
+import Proyecto_UNIAJC.Excepciones.ColaDeEsperaVaciaException;
+import Proyecto_UNIAJC.Excepciones.CupoLlenoException;
+import Proyecto_UNIAJC.Excepciones.PreRequisitoNoAprobadoException;
 import java.util.LinkedList;
-import java.util.Queue;
 import java.util.List;
+import java.util.Queue;
 
 public class Materia {
-private String codigo;
-private String nombre;
-private int cuposMaximos;
-private int creditos;
-private int cuposDisponibles;
 
-private List<String> preRequisitos;// esta enlazada a los codigos de materias
-private List<String> estudiantesInscritos;
-private Queue<String> colaDeEspera;// cola para los estudiantes que estan en espera
+    private String codigo;
+    private String nombre;
+    private int cuposMaximos;
+    private int creditos;
+    private int cuposDisponibles;
 
+    private List<String> preRequisitos;
+    private List<String> estudiantesInscritos;
+    private Queue<String> colaDeEspera;
 
-public Materia(String codigo, String nombre, int cuposMaximos, int creditos){
+    public Materia(String codigo, String nombre, int cuposMaximos, int creditos) {
+        this.codigo = codigo;
+        this.nombre = nombre;
+        this.cuposMaximos = cuposMaximos;
+        this.cuposDisponibles = cuposMaximos;
+        this.creditos = creditos;
+        this.preRequisitos = new LinkedList<>();
+        this.estudiantesInscritos = new LinkedList<>();
+        this.colaDeEspera = new LinkedList<>();
+    }
 
-this.codigo = codigo;
-this.nombre = nombre;
-this.cuposMaximos = cuposMaximos;
-this.cuposDisponibles = cuposMaximos;
-this.creditos = creditos;
-this.preRequisitos = new LinkedList<>();
-this.estudiantesInscritos = new LinkedList<>();
-this.colaDeEspera = new LinkedList<>();   
-}
+    public String getCodigo() {
+        return codigo;
+    }
 
-public String getCodigo(){return codigo;}
-public String getNombre(){return nombre;}
-public int getCupoMaximo(){return cuposMaximos;}
-public int getCuposDisponibles(){return cuposDisponibles;}
-public int getcreditos(){return creditos;}
+    public String getNombre() {
+        return nombre;
+    }
 
-public List<String> getPrerequisitos(){return preRequisitos;}
-public Queue<String> getColaDeEspera(){return colaDeEspera;}
-public List<String> getEstudiantesInscritos(){return estudiantesInscritos;}
+    public int getCupoMaximo() {
+        return cuposMaximos;
+    }
 
-public void agregarPreRequisito(String codigoMateriaReq){
-this.preRequisitos.add(codigoMateriaReq);
-}
+    public int getCuposDisponibles() {
+        return cuposDisponibles;
+    }
 
-public void inscribirEstudiante(String idEstudiante){
-if(cuposDisponibles > 0){
-estudiantesInscritos.add(idEstudiante);
-cuposDisponibles--;
-}else{
-colaDeEspera.add(idEstudiante);
-}
-}
+    public int getCreditos() {
+        return creditos;
+    }
 
-public String cancelarInscripcion (String idEstudiante){
-if (estudiantesInscritos.remove(idEstudiante)){
-cuposDisponibles++;
-// si alguien esta en la lista de espera se le asignara un sitio automaticamente
+    public List<String> getPrerequisitos() {
+        return preRequisitos;
+    }
 
-if(!colaDeEspera.isEmpty()){
-String siguienteId = colaDeEspera.poll();
-estudiantesInscritos.add(siguienteId);
-cuposDisponibles--;
-return siguienteId; // aquien se le fue asignado el cupo va a retornar
-}
-}
-return null;
-}
+    public Queue<String> getColaDeEspera() {
+        return colaDeEspera;
+    }
+
+    public List<String> getEstudiantesInscritos() {
+        return estudiantesInscritos;
+    }
+
+    public void agregarPreRequisito(String codigoMateriaReq) {
+        if (!this.preRequisitos.contains(codigoMateriaReq)) {
+            this.preRequisitos.add(codigoMateriaReq);
+        }
+    }
+
+    public void validarPreRequisitos(List<String> historialEstudiante) throws PreRequisitoNoAprobadoException {
+        for (String req : preRequisitos) {
+            if (!historialEstudiante.contains(req)) {
+                throw new PreRequisitoNoAprobadoException(
+                    "Falta aprobar el pre-requisito " + req + " para inscribir " + codigo
+                );
+            }
+        }
+    }
+
+    // Retorna true si quedó inscrito; si está llena, lanza CupoLlenoException tras encolar
+    public boolean inscribirEstudiante(String idEstudiante, List<String> historialEstudiante)
+            throws PreRequisitoNoAprobadoException, CupoLlenoException {
+        validarPreRequisitos(historialEstudiante);
+        if (estudiantesInscritos.contains(idEstudiante) || colaDeEspera.contains(idEstudiante)) {
+            return true;
+        }
+        if (cuposDisponibles > 0) {
+            estudiantesInscritos.add(idEstudiante);
+            cuposDisponibles--;
+            return true;
+        } else {
+            colaDeEspera.add(idEstudiante);
+            throw new CupoLlenoException(
+                "Materia llena. Estudiante " + idEstudiante + " agregado a la cola de espera."
+            );
+        }
+    }
+
+    public String cancelarInscripcion(String idEstudiante) throws ColaDeEsperaVaciaException {
+        if (!estudiantesInscritos.remove(idEstudiante)) {
+            return null;
+        }
+        cuposDisponibles++;
+        if (colaDeEspera.isEmpty()) {
+            throw new ColaDeEsperaVaciaException("Cupo liberado, pero la cola de espera está vacía.");
+        }
+        String siguienteId = colaDeEspera.poll();
+        estudiantesInscritos.add(siguienteId);
+        cuposDisponibles--;
+        return siguienteId;
+    }
 }
